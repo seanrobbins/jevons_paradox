@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jevons's Paradox — Efficiency That Increases Resource Use</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Sans:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #f7f4ef;
+    --surface: #ffffff;
+    --text-primary: #1a1814;
+    --text-secondary: #5a5650;
+    --text-tertiary: #9a9690;
+    --teal: #1D9E75;
+    --teal-dark: #0F6E56;
+    --teal-light: #E1F5EE;
+    --coral: #D85A30;
+    --coral-dark: #993C1D;
+    --coral-light: #FAECE7;
+    --border: rgba(26,24,20,0.10);
+  }
+
+  body {
+    background: var(--bg);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 3rem 3.5rem 2.5rem;
+    max-width: 860px;
+    width: 100%;
+    box-shadow: 0 2px 40px rgba(26,24,20,0.06);
+  }
+
+  .header {
+    margin-bottom: 0.5rem;
+  }
+
+  .eyebrow {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-tertiary);
+    margin-bottom: 0.6rem;
+  }
+
+  h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem;
+    font-weight: 400;
+    color: var(--text-primary);
+    line-height: 1.2;
+    margin-bottom: 0.5rem;
+  }
+
+  .subtitle {
+    font-size: 14px;
+    color: var(--text-secondary);
+    font-weight: 300;
+    line-height: 1.6;
+    max-width: 600px;
+    margin-bottom: 2rem;
+  }
+
+  #chart-container {
+    width: 100%;
+    position: relative;
+  }
+
+  svg {
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .legend {
+    display: flex;
+    gap: 2rem;
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .legend-swatch {
+    width: 28px;
+    height: 3px;
+    border-radius: 2px;
+  }
+
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid #fff;
+    box-shadow: 0 0 0 1px rgba(26,24,20,0.10);
+  }
+
+  .legend-swatch.dashed {
+    background: repeating-linear-gradient(
+      90deg,
+      var(--coral) 0, var(--coral) 6px,
+      transparent 6px, transparent 10px
+    );
+    height: 2px;
+  }
+
+  .source {
+    margin-top: 1rem;
+    font-size: 11px;
+    color: var(--text-tertiary);
+    font-style: italic;
+  }
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="header">
+    <p class="eyebrow">Resource Economics</p>
+    <h1>Jevons's Paradox</h1>
+    <p class="subtitle">In 1865 William Stanley Jevons observed that improvements in the efficiency of coal use made the service of energy cheaper — and that cheaper energy drove demand up by more than the saving, so that total coal consumption <em>rose</em>. Efficiency, far from conserving a resource, can accelerate its depletion.</p>
+  </div>
+
+  <div id="chart-container"></div>
+
+  <div class="legend">
+    <div class="legend-item">
+      <div class="legend-swatch" style="background: var(--teal);"></div>
+      <span>Demand (resource use)</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch dashed"></div>
+      <span>Cost of the service</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background: var(--teal);"></div>
+      <span>Before efficiency gain</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-dot" style="background: var(--coral);"></div>
+      <span>After efficiency gain</span>
+    </div>
+    <div class="legend-item">
+      <div class="legend-swatch" style="background: var(--coral-light); border: 1px solid rgba(216,90,48,0.3); height: 12px; border-radius: 3px;"></div>
+      <span>Increase in resource use</span>
+    </div>
+  </div>
+
+  <p class="source">After W. S. Jevons, <em>The Coal Question</em> (1865). Original illustration.</p>
+</div>
+
+<script>
+const container = document.getElementById('chart-container');
+const totalWidth = container.clientWidth || 760;
+const margin = { top: 30, right: 60, bottom: 84, left: 70 };
+const width = totalWidth - margin.left - margin.right;
+const height = 400;
+
+const svg = d3.select('#chart-container')
+  .append('svg')
+  .attr('viewBox', `0 0 ${totalWidth} ${height + margin.top + margin.bottom}`)
+  .attr('preserveAspectRatio', 'xMidYMid meet');
+
+const g = svg.append('g')
+  .attr('transform', `translate(${margin.left},${margin.top})`);
+
+// --- Scales: efficiency of use on X, demand / quantity (Q) on Y --------------
+const x = d3.scaleLinear().domain([0.8, 2.7]).range([0, width]);
+const y = d3.scaleLinear().domain([0, 10]).range([height, 0]);
+
+// Efficiency multiplier e: e = 1 is the baseline, e = 2 means "twice as efficient".
+// Cost of the service falls as 1/e; demand rises as e^(2/3) (elastic response).
+const costAt = e => 6 / e;          // cost index: 6 -> 3 when efficiency doubles
+const demandAt = e => 4 * Math.pow(e, 2 / 3); // demand: 4 -> 6.35 when efficiency doubles
+
+// Key points
+const A = [1, demandAt(1)];   // before efficiency: cost 6, demand 4
+const B = [2, demandAt(2)];   // after efficiency:  cost 3, demand 6.35
+const qtyIncrease = Math.round((B[1] / A[1] - 1) * 100); // ~59%
+
+// --- Curves -------------------------------------------------------------------
+// Sample across the full x-domain (0.8 to 2.7) so both curves reach the Q-axis and the right edge.
+const demandPoints = [];
+const costPoints = [];
+for (let i = 0; i <= 95; i++) {
+  const e = 0.8 + i * 0.02;
+  demandPoints.push([e, demandAt(e)]);
+  costPoints.push([e, costAt(e)]);
+}
+
+// --- Arrowhead markers ----------------------------------------------------------
+const defs = svg.append('defs');
+
+[['arrow-axis', '#1a1814'], ['arrow-teal', '#1D9E75']].forEach(([id, color]) => {
+  defs.append('marker')
+    .attr('id', id)
+    .attr('viewBox', '0 0 10 10')
+    .attr('refX', 8).attr('refY', 5)
+    .attr('markerWidth', 7).attr('markerHeight', 7)
+    .attr('orient', 'auto-start-reverse')
+    .append('path')
+    .attr('d', 'M 0 1 L 9 5 L 0 9 z')
+    .attr('fill', color);
+});
+
+// --- Axes (with arrowheads) -------------------------------------------------------
+g.append('line')
+  .attr('x1', x(0.8)).attr('y1', y(0))
+  .attr('x2', x(2.7)).attr('y2', y(0))
+  .attr('stroke', '#1a1814')
+  .attr('stroke-width', 1.5)
+  .attr('marker-end', 'url(#arrow-axis)');
+
+g.append('line')
+  .attr('x1', x(0.8)).attr('y1', y(0))
+  .attr('x2', x(0.8)).attr('y2', y(10))
+  .attr('stroke', '#1a1814')
+  .attr('stroke-width', 1.5)
+  .attr('marker-end', 'url(#arrow-axis)');
+
+g.append('text')
+  .attr('x', x(2.7)).attr('y', y(0) + 16)
+  .attr('text-anchor', 'end')
+  .attr('font-family', "'DM Sans', sans-serif")
+  .attr('font-size', 12)
+  .attr('fill', '#5a5650')
+  .text('Efficiency multiplier (baseline = 1)');
+
+g.append('text')
+  .attr('x', x(0.8) - 8).attr('y', y(10) - 10)
+  .attr('text-anchor', 'end')
+  .attr('font-family', "'DM Serif Display', serif")
+  .attr('font-style', 'italic')
+  .attr('font-size', 15)
+  .attr('fill', '#1a1814')
+  .text('Resource use (Q)');
+
+// --- Tick marks ------------------------------------------------------------------
+// X-axis: efficiency values
+[1, 2].forEach(e => {
+  g.append('line')
+    .attr('x1', x(e)).attr('y1', y(0))
+    .attr('x2', x(e)).attr('y2', y(0) + 6)
+    .attr('stroke', '#9a9690').attr('stroke-width', 1);
+  g.append('text')
+    .attr('x', x(e)).attr('y', y(0) + 20)
+    .attr('text-anchor', 'middle')
+    .attr('font-size', 11).attr('fill', '#5a5650')
+    .text(e);
+});
+
+// Y-axis: demand values at A and B
+[A[1], B[1]].forEach(q => {
+  g.append('line')
+    .attr('x1', x(0.8)).attr('y1', y(q))
+    .attr('x2', x(0.8) - 6).attr('y2', y(q))
+    .attr('stroke', '#9a9690').attr('stroke-width', 1);
+  g.append('text')
+    .attr('x', x(0.8) - 10).attr('y', y(q) + 4)
+    .attr('text-anchor', 'end')
+    .attr('font-size', 11).attr('fill', '#5a5650')
+    .text(q === A[1] ? '4' : q.toFixed(2));
+});
+
+// --- Shaded band: increase in resource use ------------------------------------------
+g.append('rect')
+  .attr('x', x(A[0]))
+  .attr('y', y(B[1]))
+  .attr('width', x(B[0]) - x(A[0]))
+  .attr('height', y(A[1]) - y(B[1]))
+  .attr('fill', '#FAECE7')
+  .attr('stroke', 'rgba(216,90,48,0.3)')
+  .attr('stroke-width', 1);
+
+// --- Dashed reference lines ------------------------------------------------------------
+const dash = () => g.append('line')
+  .attr('stroke', '#9a9690').attr('stroke-width', 1)
+  .attr('stroke-dasharray', '5 4');
+
+// Vertical guides at A and B
+dash().attr('x1', x(A[0])).attr('y1', y(0)).attr('x2', x(A[0])).attr('y2', y(A[1]));
+dash().attr('x1', x(B[0])).attr('y1', y(0)).attr('x2', x(B[0])).attr('y2', y(B[1]));
+
+// Horizontal guides to the Q-axis
+dash().attr('x1', x(0.8)).attr('y1', y(A[1])).attr('x2', x(A[0])).attr('y2', y(A[1]));
+dash().attr('x1', x(0.8)).attr('y1', y(B[1])).attr('x2', x(B[0])).attr('y2', y(B[1]));
+
+// --- Cost curve (dashed, falling) --------------------------------------------------------
+const line = d3.line()
+  .x(d => x(d[0]))
+  .y(d => y(d[1]))
+  .curve(d3.curveCatmullRom.alpha(0.5));
+
+g.append('path')
+  .datum(costPoints)
+  .attr('fill', 'none')
+  .attr('stroke', '#D85A30')
+  .attr('stroke-width', 2)
+  .attr('stroke-dasharray', '7 5')
+  .attr('stroke-linecap', 'round')
+  .attr('d', line);
+
+g.append('text')
+  .attr('x', x(2.35))
+  .attr('y', y(costAt(2.35)) + 20)
+  .attr('font-family', "'DM Sans', sans-serif")
+  .attr('font-style', 'italic')
+  .attr('font-weight', 600)
+  .attr('font-size', 13)
+  .attr('fill', '#993C1D')
+  .text('cost falls');
+
+// --- Demand curve (solid, rising) ----------------------------------------------------------
+g.append('path')
+  .datum(demandPoints)
+  .attr('fill', 'none')
+  .attr('stroke', '#1D9E75')
+  .attr('stroke-width', 2.5)
+  .attr('stroke-linecap', 'round')
+  .attr('d', line);
+
+g.append('text')
+  .attr('x', x(2.28))
+  .attr('y', y(demandAt(2.28)) - 36)
+  .attr('font-family', "'DM Sans', sans-serif")
+  .attr('font-style', 'italic')
+  .attr('font-weight', 600)
+  .attr('font-size', 14)
+  .attr('fill', '#0F6E56')
+  .text('demand rises');
+
+// --- Demand-increase bracket on the Q-axis ---------------------------------------------------
+g.append('line')
+  .attr('x1', x(0.8)).attr('x2', x(0.8))
+  .attr('y1', y(A[1])).attr('y2', y(B[1]))
+  .attr('stroke', '#1D9E75')
+  .attr('stroke-width', 3)
+  .attr('stroke-linecap', 'round');
+
+g.append('text')
+  .attr('x', x(0.8) + 8)
+  .attr('y', y((A[1] + B[1]) / 2) + 4)
+  .attr('font-size', 11)
+  .attr('font-weight', 500)
+  .attr('fill', '#0F6E56')
+  .text(`+${qtyIncrease}%`);
+
+// --- Cost-halving annotation -------------------------------------------------------------------
+g.append('text')
+  .attr('x', x(1.5))
+  .attr('y', y(costAt(1.5)) + 22)
+  .attr('text-anchor', 'middle')
+  .attr('font-size', 11)
+  .attr('font-weight', 500)
+  .attr('fill', '#993C1D')
+  .text('cost −50%');
+
+// --- Endpoint markers ------------------------------------------------------------------------------
+g.append('circle')
+  .attr('cx', x(A[0])).attr('cy', y(A[1])).attr('r', 5)
+  .attr('fill', '#1D9E75')
+  .attr('stroke', '#fff').attr('stroke-width', 2);
+
+g.append('circle')
+  .attr('cx', x(B[0])).attr('cy', y(B[1])).attr('r', 5)
+  .attr('fill', '#D85A30')
+  .attr('stroke', '#fff').attr('stroke-width', 2);
+
+g.append('text')
+  .attr('x', x(A[0]) + 8).attr('y', y(A[1]) + 18)
+  .attr('text-anchor', 'start')
+  .attr('font-size', 11)
+  .attr('fill', '#0F6E56')
+  .attr('font-weight', 500)
+  .text('before efficiency');
+
+g.append('text')
+  .attr('x', x(B[0]) + 10).attr('y', y(B[1]) + 22)
+  .attr('font-size', 11)
+  .attr('fill', '#993C1D')
+  .attr('font-weight', 500)
+  .text('after efficiency');
+
+// --- Annotations ------------------------------------------------------------------------------------
+// Bottom: "Demand increases by more than half"
+g.append('text')
+  .attr('x', x((A[0] + B[0]) / 2)).attr('y', y(0) + 40)
+  .attr('text-anchor', 'middle')
+  .attr('font-size', 12)
+  .attr('fill', '#5a5650')
+  .text('Demand increases by more than half');
+
+// Inside the shaded band: the paradox itself
+// Placed below the demand curve and to the right, where the cost curve has already fallen below the band.
+g.append('text')
+  .attr('x', x(1.65))
+  .attr('y', y(4.6))
+  .attr('text-anchor', 'middle')
+  .attr('font-size', 11)
+  .attr('font-style', 'italic')
+  .attr('fill', '#993C1D')
+  .text('total resource use rises');
+</script>
+</body>
+</html>
