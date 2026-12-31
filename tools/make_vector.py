@@ -23,6 +23,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 SRC = "PSM_V11_D660_William_Stanley_Jevons.jpg"
 LIPS_BOX = (490, 935, 600, 1005)       # lit lower-lip patch
+PAPER = "#FBF8F1"                      # warm paper off-white background
 
 
 def main(out_path: str = "PSM_V11_D660_William_Stanley_Jevons.svg") -> None:
@@ -74,11 +75,17 @@ def main(out_path: str = "PSM_V11_D660_William_Stanley_Jevons.svg") -> None:
         check=True,
     )
 
-    # potrace emits pixel-sized pt dimensions; make them unitless (px) instead
+    # potrace emits pixel-sized pt dimensions; make them unitless (px) and
+    # lay the warm paper off-white underneath the black ink
     with open(out_path) as f:
         svg = f.read()
     svg = re.sub(r'width="[\d.]+[a-z]*"', f'width="{im.width}"', svg, count=1)
     svg = re.sub(r'height="[\d.]+[a-z]*"', f'height="{im.height}"', svg, count=1)
+    svg = svg.replace(
+        "</metadata>",
+        f'</metadata>\n<rect width="{im.width}" height="{im.height}" fill="{PAPER}"/>',
+        1,
+    )
     with open(out_path, "w") as f:
         f.write(svg)
 
