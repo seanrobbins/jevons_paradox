@@ -34,8 +34,7 @@
   .stage {
     display: flex;
     align-items: center;
-    gap: 72px;
-    width: 1480px;
+    gap: 16px;
   }
 
   .left { width: 900px; }
@@ -44,6 +43,18 @@
 
   .right {
     position: relative;
+  }
+
+  .thought {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    font-family: 'DM Serif Display', serif;
+    font-style: italic;
+  }
+  .thought span {
+    position: absolute;
+    white-space: nowrap;
   }
 
   .portrait {
@@ -63,6 +74,16 @@
   </div>
   <div class="right">
     <img class="portrait" src="PSM_V11_D660_William_Stanley_Jevons.jpg" alt="William Stanley Jevons">
+    <div class="thought">
+      <span style="left: 96px;  top: 128px; font-size: 26px; transform: rotate(6deg);  color: #1a1814; opacity: .55;">∑</span>
+      <span style="left: 28px;  top: 178px; font-size: 17px; transform: rotate(-5deg); color: #0F6E56; opacity: .75;">∂U/x</span>
+      <span style="left: 150px; top: 208px; font-size: 15px; transform: rotate(3deg);  color: #1a1814; opacity: .5;">MU = λp</span>
+      <span style="left: 52px;  top: 262px; font-size: 30px; transform: rotate(-8deg); color: #993C1D; opacity: .55;">∫</span>
+      <span style="left: 132px; top: 288px; font-size: 18px; transform: rotate(9deg);  color: #1a1814; opacity: .55;">λ</span>
+      <span style="left: 14px;  top: 330px; font-size: 16px; transform: rotate(-3deg); color: #0F6E56; opacity: .65;">ΔU → ∞</span>
+      <span style="left: 168px; top: 352px; font-size: 15px; transform: rotate(5deg);  color: #993C1D; opacity: .5;">dx/dt</span>
+      <span style="left: 92px;  top: 398px; font-size: 14px; transform: rotate(-6deg); color: #1a1814; opacity: .45;">π</span>
+    </div>
   </div>
 </div>
 
