@@ -4,12 +4,10 @@
 Segments the source engraving into semantic regions and traces each with
 potrace, assigning a flat color:
 
-  background  warm paper white
+  background  warm paper white (face reads as the engraving's white paper)
   coat        charcoal
   hair/beard  dark brown (incl. brows/eyes/mustache)
-  skin        warm skin tone
-  skin shadow darker skin tone (nose/cheek stipple shading)
-  lower lip   hand-drawn crescent in a lit skin tone (no red)
+  features    near-black brows/eyes
 
 Usage: python3 tools/make_color_vector.py [output.svg]
 Requires: potrace (brew install potrace), Pillow.
@@ -18,7 +16,7 @@ import re
 import subprocess
 import sys
 
-from PIL import Image, ImageChops, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 SRC = "PSM_V11_D660_William_Stanley_Jevons.jpg"
 W, H = 1280, 1711
@@ -27,15 +25,18 @@ PALETTE = {
     "background": "#FBF8F1",
     "coat": "#3A3733",
     "hair": "#4A3423",
-    "skin": "#EFC9A4",
-    "shadow": "#D8A87C",
     "features": "#3E2C1D",
-    "lip": "#F2CDA3",
 }
 
-FACE_ELLIPSE = [350, 380, 860, 1020]   # forehead to chin
+# visible face outline (viewBox coords), traced from the engraving: hairline
+# across the top, temples at full width, cheeks inside the sideburn/beard line
+FACE_POLY = [
+    (390, 500), (405, 420), (455, 355), (550, 320), (640, 320), (695, 355),
+    (740, 340), (880, 370), (970, 430), (960, 540), (960, 620), (950, 700),
+    (920, 780), (880, 860),
+    (700, 950), (600, 970), (480, 950), (400, 880), (380, 720), (380, 600),
+]
 HEAD_ELLIPSE = [320, 100, 1060, 1260]  # hair + beard zone (vs coat)
-LIPS_BOX = (490, 935, 600, 1005)       # lit lower-lip patch
 
 
 def ellipse_mask(size, box, blur=15):
@@ -70,29 +71,21 @@ def trace(mask, pbm_path, color):
 def main(out_path: str = "PSM_V11_D660_William_Stanley_Jevons_color.svg") -> None:
     im = Image.open(SRC).convert("L")
     tone3 = im.filter(ImageFilter.GaussianBlur(3.0))
-    tone2 = im.filter(ImageFilter.GaussianBlur(2.0))
 
     dark = tone3.point(lambda p: 255 if p < 130 else 0, "L")
-    mid = tone3.point(lambda p: 255 if 130 <= p < 232 else 0, "L")
-    light = tone3.point(lambda p: 255 if p >= 232 else 0, "L")
 
-    face = ellipse_mask(im.size, FACE_ELLIPSE)
+    face = Image.new("L", im.size, 0)
+    ImageDraw.Draw(face).polygon(FACE_POLY, fill=255)
+    face = face.filter(ImageFilter.GaussianBlur(6)).point(lambda p: 255 if p > 128 else 0, "L")
     head = ellipse_mask(im.size, HEAD_ELLIPSE)
 
     def and_mask(a, b):
         return Image.composite(a, Image.new("L", im.size, 0), b)
 
-    # the engraving's lit lip patch is neither dark nor skin: keep the mouth
-    # area out of skin/shadow, fold it into the beard, and let the hand-drawn
-    # lip be the only thing there (no halo, no paper background showing)
-    lip_region = ellipse_mask(im.size, [488, 940, 600, 996], blur=3)
-    inv_lip = lip_region.point(lambda p: 255 - p, "L")
-    dark_with_mouth = ImageChops.lighter(dark, lip_region)
-
+    # no flesh fills: the face is left as the paper background, with the
+    # hair/beard strokes and features drawn on top, as in the engraving
     coat = and_mask(dark, head.point(lambda p: 255 - p, "L"))          # dark outside head
-    hair = and_mask(dark_with_mouth, head)                             # dark inside head
-    skin = and_mask(and_mask(light, face), inv_lip)                    # light inside face
-    shadow = and_mask(and_mask(mid, face), inv_lip)                    # mid tone inside face
+    hair = and_mask(dark, head)                                        # dark inside head
     # Solid brows/eyes: lighter threshold inside a band across the eye line,
     # so stipple holes don't leave skin-colored gaps in the features
     brow_band = Image.new("L", im.size, 0)
@@ -102,20 +95,10 @@ def main(out_path: str = "PSM_V11_D660_William_Stanley_Jevons_color.svg") -> Non
         tone3.point(lambda p: 255 if p < 200 else 0, "L"), and_mask(face, brow_band)
     )
 
-    # lip shape: the engraving's lit lower-lip patch, dilated so the stipple
-    # holes close into one solid shape, filled with the lit skin tone
-    lips_small = (tone2.point(lambda p: 255 if p > 200 else 0, "L")
-                  .filter(ImageFilter.MaxFilter(9)).crop(LIPS_BOX))
-    lips = Image.new("L", im.size, 0)
-    lips.paste(lips_small, (LIPS_BOX[0], LIPS_BOX[1]))
-
     layers = [
         ("coat", coat),
         ("hair", hair),
-        ("skin", skin),
-        ("shadow", shadow),
         ("features", features),
-        ("lip", lips),
     ]
 
     parts = [
