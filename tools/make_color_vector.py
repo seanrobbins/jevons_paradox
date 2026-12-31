@@ -22,7 +22,7 @@ SRC = "PSM_V11_D660_William_Stanley_Jevons.jpg"
 W, H = 1280, 1711
 
 PALETTE = {
-    "background": "#FBF8F1",
+    "background": "#F8F0E0",
     "coat": "#3A3733",
     "hair": "#4A3423",
     "features": "#3E2C1D",

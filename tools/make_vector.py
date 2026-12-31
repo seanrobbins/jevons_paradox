@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw, ImageFilter
 
 SRC = "PSM_V11_D660_William_Stanley_Jevons.jpg"
 LIPS_BOX = (490, 935, 600, 1005)       # lit lower-lip patch
-PAPER = "#FBF8F1"                      # warm paper off-white background
+PAPER = "#F8F0E0"                      # warm paper off-white background
 
 
 def main(out_path: str = "PSM_V11_D660_William_Stanley_Jevons.svg") -> None:
